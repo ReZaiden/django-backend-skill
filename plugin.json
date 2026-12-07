@@ -1,0 +1,17 @@
+{
+  "name": "django-backend-skill",
+  "displayName": "Django Backend Engineering Skills",
+  "version": "1.0.0",
+  "description": "Production-grade Django + DRF rules and modular skills enforcing Class-Based Services with DI, 1:1 Repositories, Pyright typing, Celery Beat safety, pytest-django, and security hardening.",
+  "author": {
+    "name": "ReZaiden",
+    "url": "https://github.com/ReZaiden"
+  },
+  "homepage": "https://github.com/ReZaiden/django-backend-skill",
+  "repository": "https://github.com/ReZaiden/django-backend-skill",
+  "suggestedPrompts": [
+    "Bootstrap a new Django + DRF backend project following the standard layout and quality gates",
+    "Scaffold a new Django domain app with models, repositories, services, DRF views, and pytest tests",
+    "Review this Django app for layer violations, N+1 queries, unsafe migrations, and Celery edge cases"
+  ]
+}

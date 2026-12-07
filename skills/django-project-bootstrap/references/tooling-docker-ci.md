@@ -1,0 +1,149 @@
+# Tooling, Docker & CI Configuration
+
+## `pyproject.toml` (`uv`, Ruff, Pyright, Pytest)
+
+```toml
+[project]
+name = "project-backend"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "celery[redis]>=5.4,<6.0",
+    "django>=5.1,<6.0",
+    "django-celery-beat>=2.7,<3.0",
+    "django-cors-headers>=4.6,<5.0",
+    "django-environ>=0.12,<1.0",
+    "django-filter>=24.3,<26.0",
+    "django-storages[s3]>=1.14,<2.0",
+    "djangorestframework>=3.15,<4.0",
+    "djangorestframework-simplejwt>=5.4,<6.0",
+    "drf-spectacular>=0.28,<1.0",
+    "gunicorn>=23.0,<24.0",
+    "httpx>=0.28,<1.0",
+    "psycopg[binary]>=3.2,<4.0",
+    "redis>=5.2,<6.0",
+]
+
+[dependency-groups]
+dev = [
+    "django-stubs[compatible-mypy]>=5.1,<6.0",
+    "djangorestframework-stubs>=3.15,<4.0",
+    "factory-boy>=3.3,<4.0",
+    "faker>=33.0,<38.0",
+    "pre-commit>=4.0,<5.0",
+    "pyright>=1.1.390",
+    "pytest>=8.3,<9.0",
+    "pytest-cov>=6.0,<7.0",
+    "pytest-django>=4.9,<5.0",
+    "ruff>=0.9,<1.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["**/migrations/*"]
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "I",   # pycodestyle, pyflakes, isort
+    "B", "C4",       # flake8-bugbear, flake8-comprehensions
+    "DJ",            # flake8-django
+    "UP",            # pyupgrade
+    "RUF",           # Ruff-specific rules
+    "D",             # pydocstyle
+    "ANN",           # flake8-annotations
+]
+ignore = [
+    "D203", "D213",
+    "D100", "D101", "D102", "D103", "D104", "D105", "D106", "D107",
+    "RUF012",        # Django Meta/Admin mutable class attributes
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/*" = ["ANN001", "ANN201"]
+
+[tool.pyright]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+venvPath = "."
+venv = ".venv"
+include = ["."]
+exclude = ["**/migrations", "**/__pycache__", ".venv", ".git"]
+reportMissingImports = true
+reportUnusedImport = true
+reportUnusedVariable = true
+reportPrivateImportUsage = true
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.django.test"
+python_files = ["test_*.py", "*_test.py"]
+addopts = "--strict-markers -ra --cov=apps --cov-report=term-missing"
+```
+
+## `.pre-commit-config.yaml`
+
+```yaml
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.9.9
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+```
+
+## Docker Multi-Environment Setup
+
+- **`docker/Dockerfile.local`**: Based on `python:3.12-slim-bookworm`, installs `uv`, runs `uv sync --frozen`, runs Django development server or test commands.
+- **`docker/Dockerfile.prod`**: Multi-stage build with `uv sync --frozen --no-dev --no-cache`, non-root `app` user, executes `collectstatic` (or entrypoint) and starts `gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 4`.
+- **`docker-compose.yml`**: Defines `web`, `db` (`postgres:16-alpine`), `redis` (`redis:7-alpine`), `celery_worker`, `celery_beat`, internal bridge network, and `web` healthcheck hitting `http://localhost:8000/health/`.
+- **`docker-compose.override.yml`**: Local volume mount `.:/app`, `.envs/.local/.env`, exposed dev ports.
+- **`docker-compose.prod.yml`**: Production `DJANGO_SETTINGS_MODULE=config.django.production`, `.envs/.prod/.env`, `restart: unless-stopped`.
+
+## `.github/workflows/ci.yml`
+
+```yaml
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: app_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pyright
+      - run: uv run python manage.py makemigrations --check --dry-run
+        env:
+          DJANGO_SETTINGS_MODULE: config.django.test
+          DJANGO_SECRET_KEY: ci-dummy-secret-key
+      - run: uv run pytest
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/app_test
+          REDIS_URL: redis://localhost:6379/0
+          DJANGO_SECRET_KEY: ci-dummy-secret-key
+```

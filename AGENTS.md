@@ -44,7 +44,12 @@ Every feature MUST follow this strict dependency chain:
   - `uv run pyright`
   - `uv run pytest`
 
-## 6. Skill Routing Guide
+## 6. Git Workflow & Commit Suggestions
+
+- After completing meaningful code or configuration changes in a Git repository, inspect uncommitted changes (`git status --short` and `git diff --stat` if needed) and end your response with **one concise single-line Conventional Commit message** (`<type>(<scope>): <summary>`, imperative mood, <=72 chars; types: `feat`, `fix`, `refactor`, `test`, `chore`, `docs`).
+- **Never run `git commit` or `git push` automatically** unless the user explicitly asks you to commit or push.
+
+## 7. Skill Routing Guide
 
 Load the relevant skill on demand for detailed patterns, skeletons, and checklists:
 

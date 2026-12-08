@@ -38,7 +38,8 @@ Model (BaseModel with UUID PK)        ── Schema, Meta.constraints, clean(), 
 | :--- | :--- |
 | [`AGENTS.md`](./AGENTS.md) / [`rules/AGENTS.md`](./rules/AGENTS.md) | Lean always-on architectural invariants, forbidden anti-patterns, and skill routing |
 | [`CLAUDE.md`](./CLAUDE.md) | Pointer file (`@AGENTS.md`) for Claude Code compatibility |
-| [`django-project-bootstrap`](./skills/django-project-bootstrap/SKILL.md) | Project layout, `config/` split, `uv` + `pyproject.toml`, `apps/core`, `apps/users` (JWT), Docker, CI |
+| [`django-project-bootstrap`](./skills/django-project-bootstrap/SKILL.md) | Project layout, `config/` split, `uv` + `pyproject.toml`, `apps/core`, `apps/users` (JWT), CI |
+| [`django-docker-devops`](./skills/django-docker-devops/SKILL.md) | `.dockerignore`, multi-stage `uv` Dockerfiles, `entrypoint.sh`, base/override/prod Compose, race-free `migrate`, worker queues |
 | [`django-app-architecture`](./skills/django-app-architecture/SKILL.md) | Standard package layout, Services + DI, 1:1 Repositories, `model_update`, Admin, Signals, Commands, `CacheService`, `integrations/`, plus `scaffold_app.py` |
 | [`django-models-migrations`](./skills/django-models-migrations/SKILL.md) | `BaseModel` (UUID), `clean()`/`full_clean()`, Django 5+ constraints, zero-downtime migrations, N+1 prevention & locking |
 | [`django-api-drf`](./skills/django-api-drf/SKILL.md) | Thin `APIView`, Input/Output/Filter serializers, `django-filter`, `StandardPagination`, `drf-spectacular`, S3 uploads, `Idempotency-Key` |

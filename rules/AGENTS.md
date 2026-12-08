@@ -50,7 +50,8 @@ Load the relevant skill on demand for detailed patterns, skeletons, and checklis
 
 | Task / Area | Skill to Load |
 | :--- | :--- |
-| New project setup, `config/`, `apps/core`, `apps/users` (JWT), `uv`, Docker, CI | `django-project-bootstrap` |
+| New project setup, `config/`, `apps/core`, `apps/users` (JWT), `uv`, CI | `django-project-bootstrap` |
+| Dockerfiles (`uv` multi-stage), `.dockerignore`, `docker-compose*.yml`, worker containers | `django-docker-devops` |
 | New app creation, `scaffold_app.py`, Services/DI, Repositories, Admin, Signals, Commands, `CacheService`, `integrations/` | `django-app-architecture` |
 | Model design, `clean()`/`full_clean()`, Constraints, zero-downtime migrations, N+1 prevention, `select_for_update` | `django-models-migrations` |
 | Thin `APIView`, Input/Output/Filter serializers, `django-filter`, Pagination, OpenAPI, S3 uploads, `Idempotency-Key` | `django-api-drf` |

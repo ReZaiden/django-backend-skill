@@ -28,7 +28,9 @@ project-backend/
 ├── .python-version               # Pinned Python version (e.g. 3.12)
 ├── docker/
 │   ├── Dockerfile.local
-│   └── Dockerfile.prod
+│   ├── Dockerfile.prod
+│   └── entrypoint.sh
+├── .dockerignore
 ├── docker-compose.yml
 ├── docker-compose.override.yml
 ├── docker-compose.prod.yml
@@ -88,8 +90,7 @@ project-backend/
    See [references/users-auth-jwt.md](./references/users-auth-jwt.md).
 
 5. **Add Docker & CI**:
-   Create multi-stage/multi-env Dockerfiles (`uv sync --frozen` for local, `--no-dev` for prod), compose files (`web`, `db`, `redis`, `celery_worker`, `celery_beat`), and `.github/workflows/ci.yml`.
-   See [references/tooling-docker-ci.md](./references/tooling-docker-ci.md).
+   Use the `django-docker-devops` skill to create `.dockerignore`, multi-stage `uv` Dockerfiles (`Dockerfile.local`, `Dockerfile.prod`), `entrypoint.sh`, and `docker-compose*.yml` (with race-free `migrate` gating and queue-isolated Celery workers), and add `.github/workflows/ci.yml` from [references/tooling-docker-ci.md](./references/tooling-docker-ci.md).
 
 ## Verification
 

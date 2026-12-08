@@ -94,11 +94,12 @@ repos:
 
 ## Docker Multi-Environment Setup
 
-- **`docker/Dockerfile.local`**: Based on `python:3.12-slim-bookworm`, installs `uv`, runs `uv sync --frozen`, runs Django development server or test commands.
-- **`docker/Dockerfile.prod`**: Multi-stage build with `uv sync --frozen --no-dev --no-cache`, non-root `app` user, executes `collectstatic` (or entrypoint) and starts `gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 4`.
-- **`docker-compose.yml`**: Defines `web`, `db` (`postgres:16-alpine`), `redis` (`redis:7-alpine`), `celery_worker`, `celery_beat`, internal bridge network, and `web` healthcheck hitting `http://localhost:8000/health/`.
-- **`docker-compose.override.yml`**: Local volume mount `.:/app`, `.envs/.local/.env`, exposed dev ports.
-- **`docker-compose.prod.yml`**: Production `DJANGO_SETTINGS_MODULE=config.django.production`, `.envs/.prod/.env`, `restart: unless-stopped`.
+Load the `django-docker-devops` skill (`skills/django-docker-devops/SKILL.md` and `references/docker-compose-templates.md`) for full copy-ready templates and container rules:
+
+- `.dockerignore` (preventing `.env` / `.venv` leakage)
+- `docker/entrypoint.sh` (`exec "$@"` for clean PID 1 `SIGTERM` shutdown)
+- `docker/Dockerfile.local` & multi-stage `docker/Dockerfile.prod` (`uv sync --frozen --no-dev`, non-root `app` user)
+- `docker-compose.yml`, `docker-compose.override.yml`, and `docker-compose.prod.yml` (dedicated one-shot `migrate` gate, queue-isolated Celery workers, single `celery_beat` replica, healthchecks, log rotation, and internal-only DB/Redis networking)
 
 ## `.github/workflows/ci.yml`
 

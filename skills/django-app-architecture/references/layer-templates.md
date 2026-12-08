@@ -126,7 +126,7 @@ class ItemCreateApi(APIView):
         request=ItemCreateInputSerializer,
         responses={201: ItemOutputSerializer},
     )
-    def post(self, request: Request) -> Response:
+    def post(self, request: Request, version: str = "v1") -> Response:
         serializer = ItemCreateInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         validated = cast(dict[str, Any], serializer.validated_data)

@@ -332,7 +332,7 @@ class {entity_name}ListApi(APIView):
         summary="List {entity_plural}",
         responses={{200: {entity_name}OutputSerializer(many=True)}},
     )
-    def get(self, request: Request) -> Response:
+    def get(self, request: Request, version: str = "v1") -> Response:
         queryset = self.{entity_snake}_service.list_{entity_plural}()
         return get_paginated_response(
             pagination_class=StandardPagination,
@@ -362,7 +362,7 @@ class {entity_name}CreateApi(APIView):
         request={entity_name}CreateInputSerializer,
         responses={{201: {entity_name}OutputSerializer}},
     )
-    def post(self, request: Request) -> Response:
+    def post(self, request: Request, version: str = "v1") -> Response:
         serializer = {entity_name}CreateInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         validated = cast(dict[str, Any], serializer.validated_data)
@@ -389,7 +389,7 @@ class {entity_name}DetailApi(APIView):
         summary="Retrieve {entity_snake}",
         responses={{200: {entity_name}OutputSerializer}},
     )
-    def get(self, request: Request, {entity_snake}_id: str) -> Response:
+    def get(self, request: Request, {entity_snake}_id: str, version: str = "v1") -> Response:
         instance = self.{entity_snake}_service.get_or_raise({entity_snake}_id={entity_snake}_id)
         return Response({entity_name}OutputSerializer(instance).data, status=status.HTTP_200_OK)
 
@@ -413,7 +413,7 @@ class {entity_name}UpdateApi(APIView):
         request={entity_name}UpdateInputSerializer,
         responses={{200: {entity_name}OutputSerializer}},
     )
-    def patch(self, request: Request, {entity_snake}_id: str) -> Response:
+    def patch(self, request: Request, {entity_snake}_id: str, version: str = "v1") -> Response:
         serializer = {entity_name}UpdateInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         validated = cast(dict[str, Any], serializer.validated_data)
@@ -475,17 +475,18 @@ from {pkg}.services import {entity_name}Service
 def {entity_snake}_service() -> {entity_name}Service:
     return {entity_name}Service()
 ''',
-        "tests/factories.py": f'''import factory
+        "tests/factories.py": f'''from factory.django import DjangoModelFactory
+from factory.faker import Faker
 
 from {pkg}.constants import {entity_name}Status
 from {pkg}.models import {entity_name}
 
 
-class {entity_name}Factory(factory.django.DjangoModelFactory):
+class {entity_name}Factory(DjangoModelFactory):
     class Meta:
         model = {entity_name}
 
-    name = factory.Faker("sentence", nb_words=3)
+    name = Faker("sentence", nb_words=3)
     status = {entity_name}Status.DRAFT
 ''',
         "tests/test_models.py": f'''import pytest
@@ -538,7 +539,7 @@ from {pkg}.tests.factories import {entity_name}Factory
 
 @pytest.mark.django_db
 def test_{entity_snake}_list_requires_authentication(api_client):
-    url = reverse("api-v1:{app_name}:{entity_snake}-list")
+    url = reverse("api-v1:{app_name}:{entity_snake}-list", kwargs={{"version": "v1"}})
     response = api_client.get(url)
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
@@ -546,7 +547,7 @@ def test_{entity_snake}_list_requires_authentication(api_client):
 @pytest.mark.django_db
 def test_{entity_snake}_list_authenticated(auth_client):
     {entity_name}Factory.create_batch(2)
-    url = reverse("api-v1:{app_name}:{entity_snake}-list")
+    url = reverse("api-v1:{app_name}:{entity_snake}-list", kwargs={{"version": "v1"}})
     response = auth_client.get(url)
     assert response.status_code == status.HTTP_200_OK
     assert response.data["count"] == 2

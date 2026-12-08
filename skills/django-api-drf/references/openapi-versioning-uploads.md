@@ -18,7 +18,7 @@ from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_
         404: OpenApiResponse(description="Item not found"),
     },
 )
-def post(self, request: Request, item_id: str) -> Response:
+def post(self, request: Request, item_id: str, version: str = "v1") -> Response:
     ...
 ```
 
@@ -50,7 +50,7 @@ urlpatterns = [
 ]
 ```
 
-> Guard `/api/schema/` and `/api/docs/` with `IsAdminUser` (or `DEBUG`-only mounting) in production if the API schema is private.
+> Guard `/api/schema/` and `/api/docs/` with `IsAdminUser` (or `DEBUG`-only mounting) in production if the API schema is private. Because routes sit under `api/<str:version>/`, every versioned `APIView` handler (`get`, `post`, `put`, `patch`, `delete`) MUST accept `version: str = "v1"`.
 
 ---
 

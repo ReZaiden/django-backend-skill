@@ -121,7 +121,11 @@ ENTRYPOINT ["/app/docker/entrypoint.sh"]
 
 ## 5. `docker-compose.yml` (Base Topology)
 
+Always set a unique `name: <project-slug>` so projects living in folders named `backend/` never collide on volumes like `backend_postgres_data`:
+
 ```yaml
+name: project-backend
+
 services:
   db:
     image: postgres:16-alpine
@@ -387,3 +391,47 @@ volumes:
 ```
 
 > Reverse proxy note: Bind `web` to `127.0.0.1:8000:8000` when Nginx/Caddy terminates TLS on the host, or remove `ports:` completely when the proxy shares a Docker network. Never expose `db` or `redis` ports in `docker-compose.prod.yml`.
+
+---
+
+## 8. Conditional Local Object Storage (`minio` + `minio_init`)
+
+Include these services in `docker-compose.yml` / `docker-compose.override.yml` only when `USE_S3_STORAGE=True` is selected for local S3 testing (paired with `PublicEndpointS3Storage` and `S3_PUBLIC_ENDPOINT_URL=http://127.0.0.1:9000`):
+
+```yaml
+services:
+  minio:
+    image: minio/minio:RELEASE.2025-02-07T23-21-09Z
+    command: server /data --console-address ":9001"
+    env_file: [.envs/.local/.env]
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - backend
+
+  minio_init:
+    image: minio/mc:RELEASE.2025-02-04T04-57-58Z
+    depends_on:
+      minio:
+        condition: service_healthy
+    env_file: [.envs/.local/.env]
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 $$S3_ACCESS_KEY $$S3_SECRET_KEY &&
+      mc mb --ignore-existing local/$$S3_BUCKET_NAME
+      "
+    restart: "no"
+    networks:
+      - backend
+
+volumes:
+  minio_data:
+```

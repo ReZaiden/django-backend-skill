@@ -15,7 +15,7 @@ Every feature MUST follow this strict dependency chain:
 
 ## 2. Standard Directory & App Anatomy
 
-- **Project layout**: Include the complete baseline on every new project unless the user explicitly opts out: `config/env.py`, `config/django/{base,local,production,test}.py`, `config/settings/*.py`, `apps/core/`, `apps/users/`, `apps/<domain>/`, `.envs/.{local,prod}/.env.example`, `docker/{Dockerfile.local,Dockerfile.prod,entrypoint.sh}`, `.dockerignore`, `docker-compose*.yml`, `.pre-commit-config.yaml`, `.github/workflows/ci.yml`, `pyproject.toml`, and `README.md`.
+- **Project layout**: Include the complete baseline on every new project unless the user explicitly opts out: `config/env.py`, `config/django/{base,local,production,test}.py`, `config/settings/*.py`, `apps/core/`, `apps/users/`, `apps/<domain>/`, `.envs/.{local,prod}/.env.example`, `docker/{Dockerfile.local,Dockerfile.prod,entrypoint.sh}`, `.gitattributes`, `.dockerignore`, `docker-compose*.yml`, `.pre-commit-config.yaml`, `.github/workflows/ci.yml`, `pyproject.toml`, and `README.md`.
 - **Modular app packages**: Even for single-model apps, split into packages (`models/`, `repositories/`, `services/`, `api/`, `admin/`, `tests/`) plus `constants.py`, `exceptions.py`, `tasks.py`, `signals.py`, `apps.py`.
 - **Package exports**: Re-export public classes from `models/__init__.py`, `repositories/__init__.py`, `services/__init__.py`, and register admins in `admin/__init__.py`.
 

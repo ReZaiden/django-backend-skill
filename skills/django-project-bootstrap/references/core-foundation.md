@@ -170,11 +170,14 @@ class StandardPagination(PageNumberPagination):
 
     def get_paginated_response(self, data: list[Any]) -> Response:
         assert self.page is not None
+        page_size = (
+            self.get_page_size(self.request) if self.request is not None else None
+        ) or self.page_size
         return Response(
             OrderedDict(
                 [
                     ("count", self.page.paginator.count),
-                    ("page_size", self.get_page_size(self.request) or self.page_size),
+                    ("page_size", page_size),
                     ("current_page", self.page.number),
                     ("total_pages", self.page.paginator.num_pages),
                     ("next", self.get_next_link()),
@@ -228,9 +231,11 @@ def get_paginated_response(
 ## `apps/core/services/cache.py` & `apps/core/permissions.py`
 
 - **`CacheService`**: Thin injectable class wrapping `django.core.cache.cache` (`get`, `set`, `delete`, `get_or_set`, `delete_many`) so services declare `cache_service: CacheService | None = None` in `__init__`.
-- **`IsAdminUser`**: Subclass `BasePermission` returning `bool(request.user and request.user.is_authenticated and request.user.is_staff)` with a clear `message` attribute.
+- **`IsAdminUser`**: Subclass `BasePermission` returning `bool(request.user and request.user.is_authenticated and getattr(request.user, "is_staff", False))` with a clear `message` attribute.
 
 ## `apps/core/api/views.py` (Liveness & Readiness Probes)
 
-- `HealthCheckAPI` (`GET /health/`): `permission_classes = [AllowAny]`, `authentication_classes = []`, returns `{"status": "ok"}`.
-- `ReadinessCheckAPI` (`GET /ready/`): `permission_classes = [AllowAny]`, `authentication_classes = []`, verifies database connectivity (`connections["default"].cursor()` executing `SELECT 1`) and Redis cache ping/roundtrip, returning `200` (`{"status": "ready"}`) or `503` (`{"status": "unavailable"}`) without leaking credentials.
+Set `permission_classes = [AllowAny]`, `authentication_classes = []`, and `throttle_classes = []` on both probes so container/load-balancer healthchecks never receive `429 Too Many Requests`:
+
+- `HealthCheckAPI` (`GET /health/`): returns `{"status": "ok"}`.
+- `ReadinessCheckAPI` (`GET /ready/`): verifies database connectivity (`connections["default"].cursor()` executing `SELECT 1`) and Redis cache ping/roundtrip, returning `200` (`{"status": "ready"}`) or `503` (`{"status": "unavailable"}`) without leaking credentials.

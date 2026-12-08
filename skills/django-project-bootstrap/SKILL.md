@@ -24,6 +24,7 @@ project-backend/
 │       ├── .env                  # Git-ignored production secrets
 │       └── .env.example          # Committed production env template
 ├── .github/workflows/ci.yml      # Ruff, Pyright, migration check, pytest
+├── .gitattributes                # Enforce LF line endings for *.sh scripts
 ├── .pre-commit-config.yaml       # Ruff lint + format hooks
 ├── .python-version               # Pinned Python version (e.g. 3.12)
 ├── docker/
@@ -65,9 +66,20 @@ project-backend/
 └── README.md
 ```
 
+## Bootstrap Decision Matrix (Confirm Before Generating)
+
+Keep the core baseline (`config/`, `apps/core`, Docker/Compose + `.gitattributes`, `.pre-commit-config.yaml`, `ruff`/`pyright`/`pytest`) enabled on every new project unless explicitly opted out, and select the project's profile across these four axes:
+
+| Axis | Default | Alternatives |
+| :--- | :--- | :--- |
+| **Auth (`apps/users`)** | Email + `simplejwt` | Custom (OTP / Session / OAuth) / None |
+| **Async Jobs** | Deferred (no Celery yet) | Celery + `django-celery-beat` |
+| **Object Storage** | Local `FileSystemStorage` | S3 / Local MinIO (`PublicEndpointS3Storage`) |
+| **Observability & CI** | JSON Logs + GitHub Actions | + `sentry-sdk[django,celery]` / GitLab CI / None |
+
 ## Bootstrap Workflow
 
-> **Required Baseline vs Conditional Modules:** Include the full baseline (`pyproject.toml`, `.python-version`, `.pre-commit-config.yaml`, `.envs/.{local,prod}/.env.example`, modular `config/`, `apps/core` + tests, `apps/users` + tests, `docker/`, `.dockerignore`, `docker-compose*.yml`, `.github/workflows/ci.yml`, `conftest.py`, `README.md`) on **every new project**—even when a prompt asks for a "simple" project—unless the user explicitly opts out of Docker or CI. Add `config/celery.py` + `config/settings/celery.py` + Celery worker/beat services, `config/settings/storage.py`, and `config/settings/email.py` when the project requires async jobs, object storage, or email.
+> **Required Baseline vs Conditional Modules:** Include the full baseline (`pyproject.toml`, `.python-version`, `.gitattributes`, `.pre-commit-config.yaml`, `.envs/.{local,prod}/.env.example`, modular `config/`, `apps/core` + tests, `apps/users` + tests when auth is enabled, `docker/`, `.dockerignore`, `docker-compose*.yml`, CI when selected, `conftest.py`, `README.md`) on **every new project**—even when a prompt asks for a "simple" project—unless the user explicitly opts out. Add `config/celery.py` + `config/settings/celery.py` + Celery worker/beat services, `config/settings/storage.py` (`PublicEndpointS3Storage`), `config/settings/sentry.py`, and `config/settings/email.py` according to the matrix above.
 
 1. **Initialize environment & tooling**:
    Pin Python `>=3.12` in `.python-version`, initialize `uv`, and configure `pyproject.toml` (runtime deps, `dev` dependency group, `ruff`, `pyright`, `pytest`) plus `.pre-commit-config.yaml`.

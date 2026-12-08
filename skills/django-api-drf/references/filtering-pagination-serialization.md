@@ -106,7 +106,7 @@ class OrderListApi(APIView):
         parameters=[OrderFilterSerializer],
         responses={200: OrderListOutputSerializer(many=True)},
     )
-    def get(self, request: Request) -> Response:
+    def get(self, request: Request, version: str = "v1") -> Response:
         filter_serializer = OrderFilterSerializer(data=request.query_params)
         filter_serializer.is_valid(raise_exception=True)
         filters = {

@@ -43,20 +43,21 @@ def admin_client(api_client: APIClient, admin_user) -> APIClient:
 ```python
 from decimal import Decimal
 
-import factory
+from factory.declarations import LazyFunction, Sequence, SubFactory
+from factory.django import DjangoModelFactory
 
 from apps.orders.constants import OrderStatus
 from apps.orders.models import Order
 from apps.users.tests.factories import UserFactory
 
 
-class OrderFactory(factory.django.DjangoModelFactory):
+class OrderFactory(DjangoModelFactory):
     class Meta:
         model = Order
 
-    user = factory.SubFactory(UserFactory)
-    reference = factory.Sequence(lambda n: f"ORD-{n:06d}")
-    amount = factory.LazyFunction(lambda: Decimal("49.99"))
+    user = SubFactory(UserFactory)
+    reference = Sequence(lambda n: f"ORD-{n:06d}")
+    amount = LazyFunction(lambda: Decimal("49.99"))
     status = OrderStatus.PENDING
 ```
 
@@ -131,7 +132,7 @@ def test_order_list_query_count_is_bounded(
     django_assert_num_queries,
 ):
     OrderFactory.create_batch(15, user=user)
-    url = reverse("api-v1:orders:order-list")
+    url = reverse("api-v1:orders:order-list", kwargs={"version": "v1"})
 
     # Expect constant queries regardless of page item count (count + list query)
     with django_assert_num_queries(2):

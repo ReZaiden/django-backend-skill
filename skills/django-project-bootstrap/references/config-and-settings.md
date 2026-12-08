@@ -4,18 +4,35 @@ Follow the HackSoftware convention: keep `config/django/base.py` clean by splitt
 
 ## `config/env.py`
 
+Skip loading `.envs/.local/.env` when `DJANGO_SETTINGS_MODULE == "config.django.test"` so Docker hostnames (e.g. `db`) in `.env` never break local `uv run pytest` runs, and expose typed helpers avoiding `django-environ` `NoValue` stub errors under Pyright:
+
 ```python
 import os
 from pathlib import Path
+from typing import Any
 
 import environ
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 env = environ.Env()
 
-ENV_FILE = os.getenv("ENV_FILE", str(BASE_DIR / ".envs/.local/.env"))
-if os.path.isfile(ENV_FILE):
-    env.read_env(ENV_FILE)
+if os.getenv("DJANGO_SETTINGS_MODULE") != "config.django.test":
+    ENV_FILE = os.getenv("ENV_FILE", str(BASE_DIR / ".envs/.local/.env"))
+    if os.path.isfile(ENV_FILE):
+        env.read_env(ENV_FILE)
+
+
+def env_list(var: str, *, default: list[str] | None = None) -> list[str]:
+    """Read a comma-separated environment variable as a clean list of strings."""
+    raw = env.str(var, default="")
+    if not raw:
+        return list(default or [])
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
+def env_db(var: str = "DATABASE_URL", *, default: str) -> dict[str, Any]:
+    """Parse a database URL environment variable with a typed fallback."""
+    return env.db_url_config(env.str(var, default=default))
 ```
 
 ## `config/django/base.py` (Core Structure)
@@ -23,11 +40,22 @@ if os.path.isfile(ENV_FILE):
 Include only core Django settings (`SECRET_KEY`, `INSTALLED_APPS`, `MIDDLEWARE`, `TEMPLATES`, `DATABASES`, `AUTH_USER_MODEL = "users.User"`, `TIME_ZONE`, `USE_TZ = True`), then import all `config/settings/*.py` modules at the bottom:
 
 ```python
-from config.env import BASE_DIR, env
+from config.env import BASE_DIR, env, env_db, env_list
 
-SECRET_KEY = env.str("DJANGO_SECRET_KEY")
+SECRET_KEY = env.str(
+    "DJANGO_SECRET_KEY",
+    default="dev-insecure-secret-key-change-me-32bytes",
+)
 DEBUG = env.bool("DJANGO_DEBUG", default=False)
-ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=[])
+ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", default=[])
+CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS", default=[])
+
+DATABASES = {
+    "default": env_db(
+        "DATABASE_URL",
+        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+    ),
+}
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -64,9 +92,58 @@ from config.settings.storage import *  # noqa: E402, F403
 
 ## Environment Overrides
 
-- **`config/django/local.py`**: Imports `*` from `base`, sets `DEBUG = True`, `ALLOWED_HOSTS = ["*"]`, enables `django-debug-toolbar` if installed, and uses console email backend by default.
+- **`config/django/local.py`**:
+```python
+from config.django.base import *  # noqa: F403
+from config.env import env_list
+
+DEBUG = True
+ALLOWED_HOSTS = ["*"]
+CSRF_TRUSTED_ORIGINS = env_list(
+    "DJANGO_CSRF_TRUSTED_ORIGINS",
+    default=["http://localhost:8000", "http://127.0.0.1:8000"],
+)
+EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+```
+
 - **`config/django/production.py`**: Imports `*` from `base`, enforces `DEBUG = False`, `SECURE_SSL_REDIRECT`, `SECURE_HSTS_SECONDS`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `SECURE_PROXY_SSL_HEADER`, `CONN_MAX_AGE`, and optional Sentry initialization.
-- **`config/django/test.py`**: Imports `*` from `base`, sets `PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]`, uses `LocMemCache` (unless a test targets Redis explicitly), and sets `CELERY_TASK_ALWAYS_EAGER = True` / `CELERY_TASK_EAGER_PROPAGATES = True`.
+
+- **`config/django/test.py`**:
+```python
+import os
+
+from config.django.base import *  # noqa: F403
+
+DEBUG = False
+SECRET_KEY = os.getenv(
+    "DJANGO_SECRET_KEY",
+    "test-only-insecure-secret-key-at-least-32-bytes-long",
+)
+ALLOWED_HOSTS = ["testserver", "localhost", "127.0.0.1"]
+
+if "DATABASE_URL" not in os.environ:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": ":memory:",
+        }
+    }
+
+PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "test-cache",
+    }
+}
+USE_S3_STORAGE = False
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+CELERY_TASK_ALWAYS_EAGER = True
+CELERY_TASK_EAGER_PROPAGATES = True
+```
 
 ## Key `config/settings/*.py` Modules
 
@@ -114,7 +191,9 @@ SPECTACULAR_SETTINGS = {
 }
 ```
 
-### `config/settings/storage.py` (Django 5 `STORAGES` + Feature Flag)
+### `config/settings/storage.py` (Django 5 `STORAGES` + Feature Flag + Split S3 Endpoint)
+
+When using S3/MinIO inside Docker, backend containers talk to `http://minio:9000` (`S3_ENDPOINT_URL`) while browsers/clients need `http://127.0.0.1:9000` (`S3_PUBLIC_ENDPOINT_URL`). Rewriting host strings on a `SigV4` URL breaks the signature (`SignatureDoesNotMatch`), so force `s3v4` + `path` addressing and sign public URLs with a dedicated public-endpoint client (`PublicEndpointS3Storage`):
 
 ```python
 from config.env import BASE_DIR, env
@@ -136,16 +215,68 @@ if USE_S3_STORAGE:
     AWS_SECRET_ACCESS_KEY = env.str("S3_SECRET_KEY")
     AWS_STORAGE_BUCKET_NAME = env.str("S3_BUCKET_NAME")
     AWS_S3_ENDPOINT_URL = env.str("S3_ENDPOINT_URL", default="")
+    S3_PUBLIC_ENDPOINT_URL = env.str("S3_PUBLIC_ENDPOINT_URL", default=AWS_S3_ENDPOINT_URL)
     AWS_S3_REGION_NAME = env.str("S3_REGION_NAME", default="us-east-1")
+    AWS_S3_SIGNATURE_VERSION = "s3v4"
+    AWS_S3_ADDRESSING_STYLE = "path"
     AWS_DEFAULT_ACL = None
     AWS_QUERYSTRING_AUTH = True
     STORAGES = {
-        "default": {"BACKEND": "storages.backends.s3.S3Storage"},
+        "default": {"BACKEND": "apps.core.storage.PublicEndpointS3Storage"},
         "staticfiles": {
-            "BACKEND": "storages.backends.s3.S3Storage",
+            "BACKEND": "apps.core.storage.PublicEndpointS3Storage",
             "OPTIONS": {"location": "static"},
         },
     }
+```
+
+#### `apps/core/storage.py` (Conditional — include when S3/MinIO is enabled)
+
+```python
+from functools import cached_property
+from typing import Any
+
+import boto3
+from botocore.config import Config
+from django.conf import settings
+from storages.backends.s3 import S3Storage
+
+
+class PublicEndpointS3Storage(S3Storage):
+    """Sign presigned S3 URLs using S3_PUBLIC_ENDPOINT_URL so SigV4 Host headers match."""
+
+    @cached_property
+    def _public_client(self) -> Any:  # noqa: ANN401
+        return boto3.client(
+            "s3",
+            endpoint_url=getattr(settings, "S3_PUBLIC_ENDPOINT_URL", self.endpoint_url),
+            aws_access_key_id=self.access_key,
+            aws_secret_access_key=self.secret_key,
+            region_name=self.region_name,
+            config=Config(
+                signature_version="s3v4",
+                s3={"addressing_style": "path"},
+            ),
+        )
+
+    def url(self, name: str, parameters: dict[str, Any] | None = None, expire: int | None = None, http_method: str | None = None) -> str:
+        public_endpoint = getattr(settings, "S3_PUBLIC_ENDPOINT_URL", "")
+        if not public_endpoint or public_endpoint == self.endpoint_url or self.custom_domain:
+            return super().url(name, parameters=parameters, expire=expire, http_method=http_method)
+
+        clean_name = self._normalize_name(self._clean_name(name))
+        params = dict(parameters or {})
+        params["Bucket"] = self.bucket_name
+        params["Key"] = clean_name
+        if not self.querystring_auth:
+            return f"{public_endpoint.rstrip('/')}/{self.bucket_name}/{clean_name}"
+
+        return self._public_client.generate_presigned_url(
+            "get_object",
+            Params=params,
+            ExpiresIn=expire or self.querystring_expire,
+            HttpMethod=http_method,
+        )
 ```
 
 ### `config/settings/cache.py` & `config/settings/celery.py`

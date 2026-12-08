@@ -185,3 +185,4 @@ class AuthService:
 - `AuthLoginApi` (`AllowAny`, scoped throttle): validates `AuthLoginInputSerializer`, calls `self.auth_service.login(...)`, returns `200` serialized with `AuthTokenResponseSerializer`.
 - `AuthRefreshApi`: subclasses or wraps `TokenRefreshView` with `@extend_schema(tags=["Auth"])`.
 - `UserMeApi` (`IsAuthenticated`): returns `UserOutputSerializer(request.user).data`.
+- **Admin note (`apps/users/admin/user.py`)**: Subclass `BaseUserAdmin` directly (`class UserAdmin(BaseUserAdmin):`)—never subscript `BaseUserAdmin[User]`, which raises `TypeError` at runtime in Python/Django 5.2 and fails Pyright with `AbstractBaseUser`.

@@ -22,6 +22,8 @@ dependencies = [
     "httpx>=0.28,<1.0",
     "psycopg[binary]>=3.2,<4.0",
     "redis>=5.2,<6.0",
+    # Optional: include when Sentry observability is enabled
+    # "sentry-sdk[django,celery]>=2.20,<3.0",
 ]
 
 [dependency-groups]
@@ -60,7 +62,8 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"**/tests/*" = ["ANN001", "ANN201"]
+"**/tests/*" = ["ANN001", "ANN002", "ANN003", "ANN201", "ANN202"]
+"**/conftest.py" = ["ANN001", "ANN002", "ANN003", "ANN201", "ANN202"]
 
 [tool.pyright]
 pythonVersion = "3.12"
@@ -82,7 +85,14 @@ python_files = ["test_*.py", "*_test.py"]
 addopts = "--strict-markers -ra --cov=apps --cov-report=term-missing"
 ```
 
-## `.pre-commit-config.yaml`
+## `.gitattributes` & `.pre-commit-config.yaml`
+
+Keep shell scripts LF-terminated on Windows so container entrypoints never fail with CRLF errors:
+
+```text
+* text=auto
+*.sh text eol=lf
+```
 
 ```yaml
 repos:
@@ -93,6 +103,10 @@ repos:
         args: [--fix]
       - id: ruff-format
 ```
+
+## `.envs/.local/.env.example` Key Defaults
+
+Include local CSRF defaults (`DJANGO_CSRF_TRUSTED_ORIGINS=http://localhost:8000,http://127.0.0.1:8000`), `DATABASE_URL=postgres://postgres:postgres@db:5432/app_db`, `REDIS_URL=redis://redis:6379/0`, and `USE_S3_STORAGE=False` (plus `S3_ENDPOINT_URL=http://minio:9000` / `S3_PUBLIC_ENDPOINT_URL=http://127.0.0.1:9000` when MinIO is enabled).
 
 ## Docker Multi-Environment Setup
 

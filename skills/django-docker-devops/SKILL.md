@@ -14,8 +14,8 @@ Build reproducible, fast, least-privilege containers for Django, PostgreSQL, Red
 
 ## Core Container Rules
 
-1. **Always Maintain `.dockerignore`**:
-   Exclude `.git`, `.venv`, `.envs/`, `*.env`, `__pycache__`, `media/`, `staticfiles/`, and test caches so local secrets never bake into image layers and builds stay fast.
+1. **Always Maintain `.dockerignore` and `.gitattributes`**:
+   Exclude `.git`, `.venv`, `.envs/`, `*.env`, `__pycache__`, `media/`, `staticfiles/`, and test caches in `.dockerignore`, and enforce `*.sh text eol=lf` in `.gitattributes` so Windows checkouts never break `docker/entrypoint.sh` with CRLF errors.
 2. **Multi-Stage `uv` Builds (`Dockerfile.prod`)**:
    - Copy `uv` from the official image into `python:3.12-slim-bookworm`, set `UV_COMPILE_BYTECODE=1` and `UV_LINK_MODE=copy`, and install dependencies into `/app/.venv` using `--frozen --no-dev` with cache mounts.
    - Copy only `/app/.venv` and application source into a clean runtime stage—never ship build compilers, dev dependencies, or `uv` caches in production images.
@@ -28,14 +28,15 @@ Build reproducible, fast, least-privilege containers for Django, PostgreSQL, Red
    - Ensure **`celery_beat` strictly runs 1 instance**—multiple beat schedulers duplicate periodic tasks.
 5. **Isolate Celery Worker Containers by Queue (When Celery Is Enabled)**:
    Run separate worker services per queue (`default,high_priority` vs `heavy`) with tailored `--concurrency` and memory limits (`--max-tasks-per-child=50`). For projects without Celery yet, keep `db`, `redis`, `migrate` (`python manage.py migrate --noinput`), and `web` in `docker-compose*.yml`, and add worker/beat services once background tasks are introduced.
-6. **Production Network, Logging & Hardening (`docker-compose.prod.yml`)**:
+6. **Project Isolation, Production Network & Hardening (`docker-compose*.yml`)**:
+   - Always declare a unique top-level `name: <project-slug>` in `docker-compose.yml` so similarly named folders (e.g. `backend/`) never collide on `postgres_data` or `redis_data` volumes across projects.
    - Keep `db` and `redis` strictly on an internal bridge network (never bind `5432` or `6379` to `0.0.0.0` in production).
    - Set `security_opt: ["no-new-privileges:true"]`, `json-file` log rotation (`max-size: "10m"`, `max-file: "5"`), explicit `mem_limit`/CPU bounds, and pinned image tags (never `:latest`).
    - Protect `/app/.venv` in `docker-compose.override.yml` with an anonymous `/app/.venv` volume so local `.:/app` bind mounts do not clobber the container virtualenv.
-7. **Healthchecks Everywhere**:
+7. **Healthchecks Everywhere (`throttle_classes = []` on Probes)**:
    - `db`: `pg_isready`
    - `redis`: `redis-cli ping`
-   - `web`: Python `urllib.request` probe against `http://127.0.0.1:8000/health/` (requires no extra `curl` binary)
+   - `web`: Python `urllib.request` probe against `http://127.0.0.1:8000/health/` (requires no extra `curl` binary; ensure `/health/` and `/ready/` set `throttle_classes = []`)
    - `celery_worker`: `celery -A config inspect ping`
 
 ## Detailed Templates

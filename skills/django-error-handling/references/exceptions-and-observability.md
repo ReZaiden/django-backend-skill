@@ -91,8 +91,9 @@ def custom_exception_handler(exc: Exception, context: dict[str, Any]) -> Respons
         )
 
     extra: dict[str, Any] = {}
-    if isinstance(exc, exceptions.Throttled) and exc.wait is not None:
-        extra["retry_after_seconds"] = int(exc.wait)
+    wait = getattr(exc, "wait", None)
+    if isinstance(exc, exceptions.Throttled) and wait is not None:
+        extra["retry_after_seconds"] = int(wait)
 
     default_code = getattr(exc, "default_code", "")
     fallback_detail = (
@@ -155,6 +156,8 @@ class RequestIDMiddleware:
 
 ## 3. Feature-Flagged Sentry Integration (`config/settings/sentry.py`)
 
+Add `"sentry-sdk[django,celery]>=2.20,<3.0"` to `pyproject.toml` dependencies when enabling Sentry:
+
 ```python
 from typing import Any
 
@@ -184,6 +187,8 @@ if SENTRY_DSN:
         environment=env.str("SENTRY_ENVIRONMENT", default="production"),
         integrations=[DjangoIntegration(), CeleryIntegration()],
         traces_sample_rate=env.float("SENTRY_TRACES_SAMPLE_RATE", default=0.1),
+        profile_session_sample_rate=env.float("SENTRY_PROFILE_SESSION_SAMPLE_RATE", default=0.1),
+        profile_lifecycle="trace",
         send_default_pii=False,
         before_send=_scrub_event,
     )

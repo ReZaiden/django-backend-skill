@@ -41,7 +41,7 @@ dev = [
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = ["**/migrations/*"]
+extend-exclude = ["**/migrations/*", ".agents"]
 
 [tool.ruff.lint]
 select = [
@@ -67,12 +67,14 @@ pythonVersion = "3.12"
 typeCheckingMode = "standard"
 venvPath = "."
 venv = ".venv"
-include = ["."]
-exclude = ["**/migrations", "**/__pycache__", ".venv", ".git"]
+include = ["apps", "config", "manage.py", "conftest.py"]
+exclude = ["**/migrations", "**/__pycache__", ".venv", ".git", ".agents"]
 reportMissingImports = true
 reportUnusedImport = true
 reportUnusedVariable = true
 reportPrivateImportUsage = true
+# django-stubs defines Model.objects expecting mypy's plugin to narrow manager types
+reportIncompatibleVariableOverride = false
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.django.test"

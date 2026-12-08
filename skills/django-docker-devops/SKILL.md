@@ -26,8 +26,8 @@ Build reproducible, fast, least-privilege containers for Django, PostgreSQL, Red
    - **Never run `migrate` inside the `web` or `celery` startup command** when multiple replicas start simultaneously.
    - Run `python manage.py migrate --noinput && python manage.py setup_periodic_tasks` in a dedicated one-shot `migrate` service (`restart: "no"`), and gate `web` / `celery_worker` / `celery_beat` behind `condition: service_completed_successfully` (or a dedicated pre-deploy pipeline step).
    - Ensure **`celery_beat` strictly runs 1 instance**—multiple beat schedulers duplicate periodic tasks.
-5. **Isolate Celery Worker Containers by Queue**:
-   Run separate worker services per queue (`default,high_priority` vs `heavy`) with tailored `--concurrency` and memory limits (`--max-tasks-per-child=50`).
+5. **Isolate Celery Worker Containers by Queue (When Celery Is Enabled)**:
+   Run separate worker services per queue (`default,high_priority` vs `heavy`) with tailored `--concurrency` and memory limits (`--max-tasks-per-child=50`). For projects without Celery yet, keep `db`, `redis`, `migrate` (`python manage.py migrate --noinput`), and `web` in `docker-compose*.yml`, and add worker/beat services once background tasks are introduced.
 6. **Production Network, Logging & Hardening (`docker-compose.prod.yml`)**:
    - Keep `db` and `redis` strictly on an internal bridge network (never bind `5432` or `6379` to `0.0.0.0` in production).
    - Set `security_opt: ["no-new-privileges:true"]`, `json-file` log rotation (`max-size: "10m"`, `max-file: "5"`), explicit `mem_limit`/CPU bounds, and pinned image tags (never `:latest`).

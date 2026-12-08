@@ -67,30 +67,32 @@ project-backend/
 
 ## Bootstrap Workflow
 
+> **Required Baseline vs Conditional Modules:** Include the full baseline (`pyproject.toml`, `.python-version`, `.pre-commit-config.yaml`, `.envs/.{local,prod}/.env.example`, modular `config/`, `apps/core` + tests, `apps/users` + tests, `docker/`, `.dockerignore`, `docker-compose*.yml`, `.github/workflows/ci.yml`, `conftest.py`, `README.md`) on **every new project**—even when a prompt asks for a "simple" project—unless the user explicitly opts out of Docker or CI. Add `config/celery.py` + `config/settings/celery.py` + Celery worker/beat services, `config/settings/storage.py`, and `config/settings/email.py` when the project requires async jobs, object storage, or email.
+
 1. **Initialize environment & tooling**:
    Pin Python `>=3.12` in `.python-version`, initialize `uv`, and configure `pyproject.toml` (runtime deps, `dev` dependency group, `ruff`, `pyright`, `pytest`) plus `.pre-commit-config.yaml`.
    See [references/tooling-docker-ci.md](./references/tooling-docker-ci.md).
 
 2. **Scaffold modular `config/` and `.envs/`**:
-   Separate environment overrides (`config/django/{base,local,production,test}.py`) from integration modules (`config/settings/*.py`), backed by a single `config/env.py` and `.env.example` files. Feature-flag optional backends (S3/MinIO, Sentry) so local and CI runs never crash when external services are disabled.
+   Separate environment overrides (`config/django/{base,local,production,test}.py`) from integration modules (`config/settings/*.py`), backed by a single `config/env.py` and both `.envs/.local/.env.example` and `.envs/.prod/.env.example`. Feature-flag optional backends (S3/MinIO, Sentry) so local and CI runs never crash when external services are disabled.
    See [references/config-and-settings.md](./references/config-and-settings.md).
 
 3. **Build `apps/core/` foundation**:
-   Implement domain-agnostic shared primitives:
+   Implement domain-agnostic shared primitives and unit tests covering them:
    - `BaseModel` (`UUIDField` PK via `uuid.uuid4`, indexed `created_at` & `updated_at`)
    - `BaseRepository[ModelT]` (`get_queryset`, `get_by_id` with `for_update`, `create`, `save`, `delete`, `exists`)
    - `model_update(...)` helper with `full_clean()` and `update_fields`
-   - `ApplicationError` + `custom_exception_handler`
+   - `ApplicationError` + `custom_exception_handler` + `RequestIDMiddleware`
    - `StandardPagination` + `get_paginated_response` with `drf-spectacular` schema
    - `CacheService`, `IsAdminUser`, `HealthCheckAPI` (`/health/`), and `ReadinessCheckAPI` (`/ready/`)
    See [references/core-foundation.md](./references/core-foundation.md).
 
 4. **Build `apps/users/` (Custom User + JWT)**:
-   Configure `AUTH_USER_MODEL = "users.User"` with normalized lowercase `email` as `USERNAME_FIELD`, `UserManager`, `UserRepository`, `AuthService`, and thin `APIView` endpoints using `djangorestframework-simplejwt`.
+   Configure `AUTH_USER_MODEL = "users.User"` with normalized lowercase `email` as `USERNAME_FIELD`, `UserManager`, `UserRepository`, `AuthService`, and thin `APIView` endpoints using `djangorestframework-simplejwt` (or omit JWT endpoints only if the project explicitly uses another auth mechanism).
    See [references/users-auth-jwt.md](./references/users-auth-jwt.md).
 
-5. **Add Docker & CI**:
-   Use the `django-docker-devops` skill to create `.dockerignore`, multi-stage `uv` Dockerfiles (`Dockerfile.local`, `Dockerfile.prod`), `entrypoint.sh`, and `docker-compose*.yml` (with race-free `migrate` gating and queue-isolated Celery workers), and add `.github/workflows/ci.yml` from [references/tooling-docker-ci.md](./references/tooling-docker-ci.md).
+5. **Add Docker & CI (Always Required Unless Opted Out)**:
+   Load the `django-docker-devops` skill to create `.dockerignore`, multi-stage `uv` Dockerfiles (`Dockerfile.local`, `Dockerfile.prod`), `docker/entrypoint.sh`, and `docker-compose*.yml` (`db`, `redis`, one-shot `migrate`, `web`, plus Celery workers/beat when Celery is enabled), and add `.github/workflows/ci.yml` plus `README.md` from [references/tooling-docker-ci.md](./references/tooling-docker-ci.md).
 
 ## Verification
 
